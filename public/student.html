@@ -1,0 +1,95 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Buzzer</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 20px; }
+    input, button { font-size: 18px; padding: 10px 12px; }
+    button { cursor: pointer; }
+    #buzzBtn { width: 100%; height: 180px; font-size: 44px; margin-top: 14px; }
+    .muted { color: #666; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 12px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Buzz In</h1>
+
+  <div class="card">
+    <div class="muted">Type your roster name exactly:</div>
+    <input id="name" placeholder="e.g., Dylen" />
+    <button id="joinBtn">Join</button>
+    <div id="joinStatus" class="muted" style="margin-top:8px;">Not joined</div>
+  </div>
+
+  <button id="buzzBtn" disabled>BUZZ</button>
+
+  <div class="card">
+    <div><b>Round:</b> <span id="roundStatus">—</span></div>
+    <div><b>Team:</b> <span id="teamStatus">—</span></div>
+    <div><b>Result:</b> <span id="resultStatus">—</span></div>
+  </div>
+
+  <script>
+    const nameEl = document.getElementById("name");
+    const joinBtn = document.getElementById("joinBtn");
+    const joinStatus = document.getElementById("joinStatus");
+    const buzzBtn = document.getElementById("buzzBtn");
+    const roundStatus = document.getElementById("roundStatus");
+    const teamStatus = document.getElementById("teamStatus");
+    const resultStatus = document.getElementById("resultStatus");
+
+    let joined = false;
+
+    const wsProtocol = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${wsProtocol}://${location.host}/ws`);
+
+    ws.addEventListener("open", () => {
+      joinStatus.textContent = "Connected. Join to enable buzzing.";
+    });
+
+    ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+
+      if (msg.type === "JOIN_OK") {
+        joined = true;
+        joinStatus.textContent = `Joined as ${msg.payload.student} (${msg.payload.teamName})`;
+        teamStatus.textContent = msg.payload.teamName;
+        return;
+      }
+
+      if (msg.type === "JOIN_DENIED") {
+        joined = false;
+        joinStatus.textContent = `Join denied: ${msg.payload.reason}`;
+        buzzBtn.disabled = true;
+        return;
+      }
+
+      if (msg.type === "STATE") {
+        const state = msg.payload;
+        const phase = state.round.phase;
+        roundStatus.textContent = phase;
+
+        // Can buzz only during buzz_window
+        buzzBtn.disabled = !(joined && phase === "buzz_window");
+      }
+
+      if (msg.type === "RESULT") {
+        const w = msg.payload;
+        if (!w) { resultStatus.textContent = "No buzzes"; return; }
+        resultStatus.textContent = `Winner: ${w.teamName} → ${w.student} (team ${w.teamMs}ms; student ${w.studentMs}ms)`;
+      }
+    });
+
+    joinBtn.addEventListener("click", () => {
+      const student = nameEl.value.trim();
+      ws.send(JSON.stringify({ type: "JOIN", payload: { role: "player", student } }));
+    });
+
+    buzzBtn.addEventListener("click", () => {
+      ws.send(JSON.stringify({ type: "BUZZ", payload: {} }));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: jeopardy-buzzer
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    autoDeploy: true
+    healthCheckPath: /health

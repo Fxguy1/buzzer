@@ -1,0 +1,10 @@
+{
+  "teams": [
+    { "id": "T1", "name": "Team 1", "students": ["Dylen","Talia","Lance"] },
+    { "id": "T2", "name": "Team 2", "students": ["Jeremiak","Kendal","Lakin"] },
+    { "id": "T3", "name": "Team 3", "students": ["Aubriella","Max","Yonathan"] },
+    { "id": "T4", "name": "Team 4", "students": ["Sully","Charles","Henrietta","Annibelle"] },
+    { "id": "T5", "name": "Team 5", "students": ["Joseph","Gabriella","Evie"] },
+    { "id": "T6", "name": "Team 6", "students": ["Annie","Nathaniel","Leo","Jonah"] }
+  ]
+}

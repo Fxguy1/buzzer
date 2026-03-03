@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Buzzer Display</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 0; padding: 24px; }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+    .big { font-size: 54px; font-weight: 800; }
+    .sub { font-size: 22px; opacity: .75; }
+    .panel { margin-top: 18px; border: 1px solid #ddd; border-radius: 18px; padding: 18px; }
+    .list { font-size: 22px; line-height: 1.5; white-space: pre; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <div class="big" id="winner">Waiting…</div>
+      <div class="sub" id="meta">—</div>
+    </div>
+    <div class="sub" id="status">Connecting…</div>
+  </div>
+
+  <div class="panel">
+    <div class="sub">Buzz feed</div>
+    <div class="list" id="feed">—</div>
+  </div>
+
+  <script>
+    const winnerEl = document.getElementById("winner");
+    const metaEl = document.getElementById("meta");
+    const statusEl = document.getElementById("status");
+    const feedEl = document.getElementById("feed");
+
+    const wsProtocol = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${wsProtocol}://${location.host}/ws`);
+
+    ws.addEventListener("open", () => {
+      statusEl.textContent = "Connected";
+      ws.send(JSON.stringify({ type: "JOIN", payload: { role: "display" } }));
+    });
+
+    ws.addEventListener("close", () => statusEl.textContent = "Disconnected");
+
+    ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type !== "STATE") return;
+
+      const state = msg.payload;
+      const { settings, round } = state;
+      statusEl.textContent = `${round.phase.toUpperCase()} • metric=${settings.teamMetric}`;
+
+      if (round.winner) {
+        const w = round.winner;
+        winnerEl.textContent = `${w.teamName}: ${w.student}`;
+        metaEl.textContent = `Team ${w.teamMs}ms (${w.metric}) • Student ${w.studentMs}ms`;
+      } else {
+        winnerEl.textContent = "Waiting…";
+        metaEl.textContent = "—";
+      }
+
+      const lines = (round.buzzes || [])
+        .slice()
+        .sort((a,b) => a.tRelMs - b.tRelMs)
+        .map(b => `${b.teamId.padEnd(4)} ${String(b.student).padEnd(14)} ${b.tRelMs}ms`);
+      feedEl.textContent = lines.length ? lines.join("\n") : "—";
+    });
+  </script>
+</body>
+</html>

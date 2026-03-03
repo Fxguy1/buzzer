@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Teacher Admin</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 20px; }
+    button { padding: 10px 14px; margin: 6px 6px 6px 0; cursor: pointer; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 12px; margin-top: 14px; }
+    pre { background: #f6f6f6; padding: 10px; border-radius: 10px; overflow: auto; }
+    .pill { display:inline-block; padding: 3px 8px; border-radius: 999px; background:#eee; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Teacher / Admin</h1>
+
+  <div class="row">
+    <button id="startBtn">Start (Countdown → Buzz Window)</button>
+    <button id="resetBtn">Reset Round</button>
+    <button id="reloadRosterBtn">Reload Roster</button>
+    <span id="status" class="pill">Connecting…</span>
+  </div>
+
+  <div class="card">
+    <h3>Winner</h3>
+    <div id="winner">—</div>
+    <div id="metric">—</div>
+  </div>
+
+  <div class="card">
+    <h3>Buzzes</h3>
+    <pre id="buzzes">—</pre>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const winnerEl = document.getElementById("winner");
+    const metricEl = document.getElementById("metric");
+    const buzzesEl = document.getElementById("buzzes");
+
+    const wsProtocol = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${wsProtocol}://${location.host}/ws`);
+
+    ws.addEventListener("open", () => {
+      statusEl.textContent = "Connected";
+      ws.send(JSON.stringify({ type: "JOIN", payload: { role: "admin" } }));
+    });
+
+    ws.addEventListener("close", () => statusEl.textContent = "Disconnected");
+
+    ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+
+      if (msg.type === "ERROR") {
+        statusEl.textContent = `ERROR: ${msg.payload.message}`;
+        return;
+      }
+
+      if (msg.type !== "STATE") return;
+      const state = msg.payload;
+
+      const { settings, round } = state;
+      statusEl.textContent = `${round.phase.toUpperCase()} • metric=${settings.teamMetric} • window=${settings.buzzWindowMs}ms`;
+
+      if (round.winner) {
+        const w = round.winner;
+        winnerEl.textContent = `${w.teamName} → ${w.student} | team=${w.teamMs}ms | student=${w.studentMs}ms`;
+        metricEl.textContent = `Team metric: ${w.metric}`;
+      } else {
+        winnerEl.textContent = "—";
+        metricEl.textContent = `Team metric: ${settings.teamMetric}`;
+      }
+
+      const lines = (round.buzzes || [])
+        .slice()
+        .sort((a,b) => a.tRelMs - b.tRelMs)
+        .map(b => `${b.teamId.padEnd(4)} ${String(b.student).padEnd(14)} ${b.tRelMs}ms`);
+      buzzesEl.textContent = lines.length ? lines.join("\n") : "—";
+    });
+
+    function admin(cmd) {
+      ws.send(JSON.stringify({ type: "ADMIN", payload: { cmd } }));
+    }
+
+    document.getElementById("startBtn").onclick = () => admin("START");
+    document.getElementById("resetBtn").onclick = () => admin("RESET");
+    document.getElementById("reloadRosterBtn").onclick = () => admin("RELOAD_ROSTER");
+  </script>
+</body>
+</html>
