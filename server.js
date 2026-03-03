@@ -178,6 +178,18 @@ function startRound(wss) {
 
 // ---------------- HTTP static server ----------------
 const server = http.createServer((req, res) => {
+  // Debug: identify which server answered this request
+res.setHeader("X-Buzzer-Origin", "render-node");
+
+// Debug endpoint: shows what host/path your server received
+if (req.url === "/whoami") {
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({
+    host: req.headers.host,
+    url: req.url
+  }, null, 2));
+  return;
+}
   if (req.url === "/health") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     res.end("ok");
